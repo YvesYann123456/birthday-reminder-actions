@@ -1,0 +1,50 @@
+name: Daily Birthday Reminder
+
+on:
+  schedule:
+    # 北京时间 00:00 (UTC 16:00) 当天生日提醒
+    - cron: '0 16 * * *'
+    # 北京时间 09:00 (UTC 01:00) 提前提醒（默认提前 3 天）
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: '手动运行模式（选 test 可立即发送一封测试邮件）'
+        required: true
+        default: 'test'
+        type: choice
+        options:
+          - test
+          - today
+          - advance
+
+jobs:
+  send-reminder:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run birthday reminder script
+        env:
+          SMTP_EMAIL: ${{ secrets.SMTP_EMAIL }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          TO_EMAIL: ${{ secrets.TO_EMAIL }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SENDER_NAME: ${{ secrets.SENDER_NAME }}
+          ADVANCE_DAYS: ${{ secrets.ADVANCE_DAYS }}
+          BIRTHDAYS_JSON: ${{ secrets.BIRTHDAYS_JSON }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python birthday_reminder.py "${{ inputs.mode }}"
+          elif [ "${{ github.event.schedule }}" = "0 1 * * *" ]; then
+            python birthday_reminder.py advance
+          else
+            python birthday_reminder.py today
+          fi
